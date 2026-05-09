@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DealFinder | Admin Control</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #050505; color: #eee; }
+        .glass { background: rgba(17, 17, 17, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .gradient-text { background: linear-gradient(90deg, #0ff, #0088ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    </style>
+    <script>
+        // Security Check: Redirect to login if no token is found
+        if (!localStorage.getItem("adminToken")) {
+            window.location.href = "login.html";
+        }
+    </script>
+</head>
+<body class="p-6 md:p-12">
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-10 flex justify-between items-end">
+            <div>
+                <h1 class="text-3xl font-800 tracking-tighter uppercase"><span class="gradient-text">Command</span> Center</h1>
+                <p class="text-gray-500 text-sm">Add and broadcast new deals to DealFinder Tunisia</p>
+            </div>
+            <button onclick="logout()" class="text-xs font-bold text-red-500 hover:underline uppercase tracking-widest">Logout</button>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12">
+            <section class="glass p-8 rounded-[2rem]">
+                <h2 class="text-xl font-bold mb-6 flex items-center gap-2">
+                    <span class="w-2 h-2 bg-[#0ff] rounded-full animate-ping"></span> Create New Listing
+                </h2>
+                <form id="dealForm" class="space-y-4">
+                    <input type="text" id="title" placeholder="Product Title" class="w-full p-4 bg-white/5 rounded-2xl border border-white/10 outline-none" required>
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="number" id="old_price" placeholder="Old Price (DT)" class="w-full p-4 bg-white/5 rounded-2xl border border-white/10 outline-none" required>
+                        <input type="number" id="new_price" placeholder="Sale Price (DT)" class="w-full p-4 bg-white/5 rounded-2xl border border-white/10 outline-none" required>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="text" id="store" placeholder="Store Name" class="w-full p-4 bg-white/5 rounded-2xl border border-white/10 outline-none" required>
+                        <input type="text" id="image" placeholder="Image URL (or images/file.jpg)" class="w-full p-4 bg-white/5 rounded-2xl border border-white/10 outline-none" required>
+                    </div>
+                    <input type="text" id="link" placeholder="Deal Link" class="w-full p-4 bg-white/5 rounded-2xl border border-white/10 outline-none" required>
+                    <button type="submit" class="w-full py-4 mt-4 bg-[#0ff] hover:bg-white text-black font-800 rounded-2xl transition-all shadow-[0_0_20px_rgba(0,255,255,0.3)]">PUBLISH DEAL</button>
+                </form>
+            </section>
+
+            <section class="flex flex-col items-center justify-center border-l border-white/5 pl-0 lg:pl-12">
+                <h2 class="text-xs uppercase font-bold tracking-[0.3em] text-gray-600 mb-10">Live Preview Card</h2>
+                <div id="livePreview" class="w-full max-w-sm glass rounded-[2.5rem] p-6 relative overflow-hidden">
+                    <div id="previewBadge" class="absolute top-0 right-0 bg-[#0ff] text-black font-extrabold text-sm py-1.5 px-4 rounded-bl-xl z-10">-0%</div>
+                    <div class="w-full h-48 bg-white rounded-2xl mb-6 flex items-center justify-center p-6">
+                        <img id="prevImg" src="https://via.placeholder.com/150" class="max-w-full max-h-full object-contain opacity-20">
+                    </div>
+                    <span id="prevStore" class="text-[10px] text-[#0ff] font-bold uppercase tracking-widest">STORE NAME</span>
+                    <h3 id="prevTitle" class="text-lg font-bold mt-1 text-white/90">Product Title</h3>
+                    <div class="mt-8 flex items-end justify-between border-t border-white/5 pt-4 text-white">
+                        <div>
+                            <p id="prevOld" class="text-xs text-white/30 line-through mb-1">0 DT</p>
+                            <p id="prevNew" class="text-2xl font-800 tracking-tighter">0 <span class="text-sm font-normal text-[#0ff]">DT</span></p>
+                        </div>
+                    </div>
+                </div>
+                <p id="statusMsg" class="mt-8 text-sm font-semibold opacity-0 transition-all"></p>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById("dealForm");
+        const inputs = form.querySelectorAll('input');
+
+        // Live Preview logic
+        inputs.forEach(input => {
+            input.addEventListener('input', () => {
+                document.getElementById('prevTitle').innerText = document.getElementById('title').value || "Product Title";
+                document.getElementById('prevStore').innerText = document.getElementById('store').value || "STORE NAME";
+                document.getElementById('prevOld').innerText = (document.getElementById('old_price').value || 0) + " DT";
+                document.getElementById('prevNew').innerHTML = (document.getElementById('new_price').value || 0) + ' <span class="text-sm font-normal text-[#0ff]">DT</span>';
+                
+                const imgVal = document.getElementById('image').value;
+                if(imgVal) {
+                    document.getElementById('prevImg').src = imgVal.startsWith('http') ? imgVal : `http://localhost:5000/${imgVal}`;
+                    document.getElementById('prevImg').style.opacity = "1";
+                }
+
+                const oldP = parseFloat(document.getElementById('old_price').value);
+                const newP = parseFloat(document.getElementById('new_price').value);
+                if(oldP > 0 && newP > 0) {
+                    const disc = Math.round(((oldP - newP) / oldP) * 100);
+                    document.getElementById('previewBadge').innerText = `-${disc}%`;
+                }
+            });
+        });
+
+        // Submission Logic with Token
+        form.addEventListener("submit", async function(e){
+            e.preventDefault();
+            const status = document.getElementById("statusMsg");
+            const deal = {
+                title: document.getElementById("title").value,
+                old_price: document.getElementById("old_price").value,
+                new_price: document.getElementById("new_price").value,
+                image: document.getElementById("image").value,
+                store: document.getElementById("store").value,
+                link: document.getElementById("link").value
+            };
+
+            try {
+                const res = await fetch("http://localhost:5000/api/deals", {
+                    method: "POST",
+                    headers: { 
+                        "Content-Type": "application/json",
+                        "Authorization": localStorage.getItem("adminToken") // Include token
+                    },
+                    body: JSON.stringify(deal)
+                });
+
+                if(res.status === 401 || res.status === 403) {
+                    alert("Session expired. Please login again.");
+                    window.location.href = "login.html";
+                } else if(res.ok) {
+                    status.innerText = "✅ Listing Broadcasted Successfully!";
+                    status.className = "mt-8 text-sm font-semibold text-green-400 opacity-100";
+                    form.reset();
+                    setTimeout(() => { status.className = "opacity-0 transition duration-1000"; }, 3000);
+                }
+            } catch (err) {
+                status.innerText = "❌ Connection Error";
+                status.className = "mt-8 text-sm font-semibold text-red-400 opacity-100";
+            }
+        });
+
+        function logout() {
+            localStorage.removeItem("adminToken");
+            window.location.href = "login.html";
+        }
+    </script>
+</body>
+</html>
